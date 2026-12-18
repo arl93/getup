@@ -13,7 +13,7 @@ jobs:
         include:
           - label: A
             suffix: a
-            ref: version-a
+            ref: f8d90620853af8ab55fb0572ceb70b42675ec4d2
           - label: B
             suffix: b
             ref: main
