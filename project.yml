@@ -1,0 +1,34 @@
+name: Getup
+options:
+  bundleIdPrefix: com.adrian
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    # Put your Apple Developer Team ID here (Xcode > Settings > Accounts), or set it in Xcode later.
+    DEVELOPMENT_TEAM: ""
+targets:
+  Getup:
+    type: application
+    platform: iOS
+    sources: [Getup]
+    info:
+      path: Getup/Info.plist
+      properties:
+        CFBundleDisplayName: Getup
+        NSAlarmKitUsageDescription: Getup schedules alarms that ring until you scan your tag.
+        NSCameraUsageDescription: Getup scans your QR code to turn the alarm off.
+        NFCReaderUsageDescription: Getup reads your NFC tag to turn the alarm off.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    # QR-only build (works with a free Apple ID). For NFC with a paid account, add:
+    #   entitlements:
+    #     path: Getup/Getup.entitlements
+    #     properties:
+    #       com.apple.developer.nfc.readersession.formats: [TAG]
+    # and add SWIFT_ACTIVE_COMPILATION_CONDITIONS: NFC_ENABLED under settings.base below.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.adrian.getup
+        TARGETED_DEVICE_FAMILY: "1"
