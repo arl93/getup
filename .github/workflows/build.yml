@@ -1,0 +1,45 @@
+name: Build Getup IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen and generate project
+        run: |
+          brew install xcodegen
+          xcodegen
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project Getup.xcodeproj \
+            -scheme Getup \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Getup.app Payload/
+          zip -r Getup.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Getup-ipa
+          path: Getup.ipa
