@@ -93,6 +93,7 @@ final class AlarmController {
             try await AlarmScheduling.submit(id: mainID, schedule: repeating)
             isArmed = true
             try await scheduleBackups(for: nextOccurrence())
+            AudioAlarm.shared.arm(for: pendingFire ?? nextOccurrence())
             message = nil
         } catch {
             message = error.localizedDescription
@@ -103,6 +104,7 @@ final class AlarmController {
         clearAll()
         isArmed = false
         pendingFire = nil
+        AudioAlarm.shared.disarm()
     }
 
     private func scheduleBackups(for fire: Date) async throws {
@@ -133,6 +135,13 @@ final class AlarmController {
         for a in alarms where a.state == .alerting { try? AlarmManager.shared.stop(id: a.id) }
     }
 
+    /// Called when the app opens: restart the audio layer if the app was relaunched.
+    func resume() {
+        if isArmed, let p = pendingFire, !AudioAlarm.shared.isActive {
+            AudioAlarm.shared.arm(for: p)
+        }
+    }
+
     // MARK: Dismissing
 
     /// Called with the raw payload from a QR scan ("qr:<text>") or NFC tap ("nfc:<uid>").
@@ -146,6 +155,7 @@ final class AlarmController {
         // silence the ringing alarm sees "nothing due" and doesn't schedule another.
         let next = nextOccurrence()
         pendingFire = next
+        AudioAlarm.shared.arm(for: next)  // also stops any ringing
         silenceRinging()
         cancelBackups()
         ChainKeeper.cancelAll()

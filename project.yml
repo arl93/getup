@@ -22,6 +22,7 @@ targets:
         NFCReaderUsageDescription: Getup reads your NFC tag to turn the alarm off.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [audio]
     # QR-only build (works with a free Apple ID). For NFC with a paid account, add:
     #   entitlements:
     #     path: Getup/Getup.entitlements

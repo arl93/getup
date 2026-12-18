@@ -14,6 +14,7 @@ struct ContentView: View {
             }
         }
         .onReceive(tick) { c.now = $0 }
+        .onAppear { c.resume() }
         .onChange(of: phase) { _, new in
             if new == .active { c.now = Date() }
         }
@@ -135,6 +136,8 @@ struct HomeView: View {
                             .bold()
                     }
                     if let m = c.message { Text(m).foregroundStyle(.red) }
+                } footer: {
+                    Text("Before bed: arm it, plug in the phone, and leave Getup running in the background. Don't force-quit it. If iOS closes the app overnight, the normal alarms still go off.")
                 }
             }
             .navigationTitle("Getup")
