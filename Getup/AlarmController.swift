@@ -5,15 +5,16 @@ import Observation
 import SwiftUI
 
 /// How the "can't just dismiss it" part works:
-/// iOS always lets you press Stop on an AlarmKit alarm. So we schedule the real
-/// repeating alarm PLUS a chain of one-shot backup alarms 1 minute apart after it.
-/// Pressing Stop only silences one of them; the next rings a minute later.
-/// The chain is cancelled only when the registered QR/NFC code is scanned.
+/// iOS always lets you press Stop on an AlarmKit alarm, so we make Stop pointless:
+/// 1. The real repeating alarm is followed by a chain of one-shot backup alarms 30 s apart.
+/// 2. Every Stop press runs StopIntent, which schedules yet another alarm 15 s later
+///    (see ChainKeeper in Intents.swift), for as long as no code has been scanned.
+/// Only scanning the registered QR/NFC code cancels everything.
 @MainActor
 @Observable
 final class AlarmController {
-    static let backupCount = 20
-    static let backupInterval: TimeInterval = 60
+    static let backupCount = 30
+    static let backupInterval: TimeInterval = 30
     private static let weekdayMap: [Locale.Weekday] =
         [.sunday, .monday, .tuesday, .wednesday, .thursday, .friday, .saturday]
 
@@ -89,7 +90,7 @@ final class AlarmController {
             let days = weekdays.sorted().map { Self.weekdayMap[$0 - 1] }
             let time = Alarm.Schedule.Relative.Time(hour: hour, minute: minute)
             let repeating = Alarm.Schedule.relative(.init(time: time, repeats: .weekly(days)))
-            try await submit(id: mainID, schedule: repeating)
+            try await AlarmScheduling.submit(id: mainID, schedule: repeating)
             isArmed = true
             try await scheduleBackups(for: nextOccurrence())
             message = nil
@@ -110,31 +111,10 @@ final class AlarmController {
         for i in 1...Self.backupCount {
             let id = UUID()
             let when = fire.addingTimeInterval(Self.backupInterval * Double(i))
-            try await submit(id: id, schedule: .fixed(when))
+            try await AlarmScheduling.submit(id: id, schedule: .fixed(when))
             ids.append(id)
         }
         backupIDs = ids
-    }
-
-    private func submit(id: UUID, schedule: Alarm.Schedule) async throws {
-        let alert = AlarmPresentation.Alert(
-            title: "Get up!",
-            stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.circle"),
-            secondaryButton: AlarmButton(text: "Scan", textColor: .white, systemImageName: "qrcode.viewfinder"),
-            secondaryButtonBehavior: .custom
-        )
-        let attributes = AlarmAttributes<GetupMetadata>(
-            presentation: AlarmPresentation(alert: alert),
-            metadata: GetupMetadata(),
-            tintColor: .orange
-        )
-        let config = AlarmManager.AlarmConfiguration<GetupMetadata>.alarm(
-            schedule: schedule,
-            attributes: attributes,
-            secondaryIntent: OpenScannerIntent(),
-            sound: .default
-        )
-        _ = try await AlarmManager.shared.schedule(id: id, configuration: config)
     }
 
     private func cancelBackups() {
@@ -145,6 +125,7 @@ final class AlarmController {
     private func clearAll() {
         try? AlarmManager.shared.cancel(id: mainID)
         cancelBackups()
+        ChainKeeper.cancelAll()
     }
 
     private func silenceRinging() {
@@ -161,10 +142,15 @@ final class AlarmController {
             return
         }
         guard needsScan else { return }
+        // Move the due date into the future FIRST, so the Stop intent that fires when we
+        // silence the ringing alarm sees "nothing due" and doesn't schedule another.
+        let next = nextOccurrence()
+        pendingFire = next
         silenceRinging()
         cancelBackups()
+        ChainKeeper.cancelAll()
         do {
-            try await scheduleBackups(for: nextOccurrence())
+            try await scheduleBackups(for: next)
             message = nil
         } catch {
             message = error.localizedDescription
