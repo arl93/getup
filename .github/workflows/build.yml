@@ -1,4 +1,4 @@
-name: Build Getup IPA
+name: Build Getup IPAs
 
 on:
   workflow_dispatch:
@@ -7,14 +7,29 @@ on:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: A
+            suffix: a
+            ref: version-a
+          - label: B
+            suffix: b
+            ref: main
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Give each variant its own name and bundle ID
+        run: |
+          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER: com.adrian.getup/PRODUCT_BUNDLE_IDENTIFIER: com.adrian.getup.${{ matrix.suffix }}/' project.yml
+          sed -i '' 's/CFBundleDisplayName: Getup/CFBundleDisplayName: Getup ${{ matrix.label }}/' project.yml
+          grep -n "BUNDLE_IDENTIFIER\|DisplayName" project.yml
 
-      - name: Install XcodeGen and generate project
+      - name: Generate project
         run: |
           brew install xcodegen
           xcodegen
@@ -37,9 +52,9 @@ jobs:
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Getup.app Payload/
-          zip -r Getup.ipa Payload
+          zip -r Getup-${{ matrix.label }}.ipa Payload
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Getup-ipa
-          path: Getup.ipa
+          name: Getup-${{ matrix.label }}-ipa
+          path: Getup-${{ matrix.label }}.ipa
